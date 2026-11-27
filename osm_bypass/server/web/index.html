@@ -1,0 +1,468 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: AGPL-3.0-or-later -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bypass</title>
+<link rel="stylesheet" href="vendor/maplibre-gl-6.18.0/maplibre-gl.css" integrity="sha384-S+OnE5M4U3Qc2nR0RgljGrVs06xqfRg8L7uFk/pOF5+sRuSDG4oKkqKZmFrx7w09">
+<link rel="stylesheet" href="vendor/codemirror-5.65.16/codemirror.min.css" integrity="sha384-zaeBlB/vwYsDRSlFajnDd7OydJ0cWk+c2OWybl3eSUf6hW2EbhlCsQPqKr3gkznT">
+<script src="vendor/js-yaml-4.3.2/js-yaml.min.js" integrity="sha384-uwLg6oO8ZhFG2SuQfgmkMtosjtrFYlkPspa/cXS+b3D8GLRTHMDl/mTwqImdlKQO"></script>
+<script src="vendor/codemirror-5.65.16/codemirror.min.js" integrity="sha384-ZYmwuq4n2gOcNxMSiJ6jyTj+BbIrilr7p6dlq6q5nmSWKmsH9UU4K1qqjycMkfmR"></script>
+<script src="vendor/codemirror-5.65.16/simple.min.js" integrity="sha384-5+aYjV0V2W3IwhAYp/9WOrGMv1TaYkCjnkkW7Hv3yJQo28MergRCSRaUIUzDUs2J"></script>
+<style>
+:root {
+  --bg: #f6f7f9; --panel: #ffffff; --text: #1d232b; --muted: #5f6b7a; --border: #dde2e8;
+  --accent: #2563eb; --accent-text: #ffffff; --warn-bg: #fff6e0; --warn: #8a5a00;
+  --err-bg: #fdecec; --err: #a12323; --ok: #18794e; --code-bg: #fbfcfd;
+  --kw: #7c3aed; --str: #0f766e; --num: #b45309; --cmt: #8a94a3; --op: #be185d;
+  --link: #1d4ed8; color-scheme: light;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #11151a; --panel: #181d24; --text: #e4e8ee; --muted: #9aa5b4; --border: #2a313b;
+    --accent: #4f8cff; --accent-text: #0b0e12; --warn-bg: #2d2412; --warn: #f0c060;
+    --err-bg: #2e1616; --err: #ff9a9a; --ok: #5fd39a; --code-bg: #141920;
+    --kw: #c4a5ff; --str: #5eead4; --num: #fbbf24; --cmt: #6b7686; --op: #f472b6;
+    --link: #8ab4ff; color-scheme: dark;     /* scrollbars, checkboxes and dropdown lists follow */
+  }
+}
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; }
+body { background: var(--bg); color: var(--text); font: 14px/1.4 system-ui, -apple-system, "Segoe UI", sans-serif; }
+/* links: one colour per theme (browsers' default blue is meant for white pages and vanishes on dark ones) */
+a, a:visited { color: var(--link); }
+/* MapLibre's controls are white; in dark mode they follow the page's panels */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group { background: var(--panel); box-shadow: 0 0 0 1px var(--border); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl-group button + button { border-top-color: var(--border); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl button .maplibregl-ctrl-icon { filter: invert(1); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl button:not(:disabled):hover { background-color: rgb(255 255 255 / 8%); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib, :root:not([data-theme="light"]) .maplibregl-ctrl-attrib.maplibregl-compact { background: rgb(24 29 36 / 85%); color: var(--muted); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib a { color: var(--text); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl-attrib-button { filter: invert(1); }
+  :root:not([data-theme="light"]) .maplibregl-ctrl-scale { background: rgb(24 29 36 / 80%); color: var(--text); border-color: var(--text); }
+}
+header { height: 48px; display: flex; align-items: center; gap: 12px; padding: 0 14px;
+  border-bottom: 1px solid var(--border); background: var(--panel); }
+header h1 { font-size: 16px; margin: 0; font-weight: 650; letter-spacing: .2px; }
+header .meta { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
+header .meta strong { color: var(--text); font-weight: 600; }
+header .spacer { flex: 1; }
+button, select { font: inherit; color: var(--text); background: var(--panel); border: 1px solid var(--border);
+  border-radius: 6px; padding: 5px 10px; cursor: pointer; }
+button.primary { background: var(--accent); color: var(--accent-text); border-color: var(--accent); font-weight: 600; }
+button:disabled { opacity: .55; cursor: default; }
+button.link { border: 0; background: none; padding: 0; color: var(--accent); text-decoration: underline; }
+/* minmax(0, …) rows and min-height: 0 keep a long query scrolling inside the editor; otherwise the row grows
+   with it, and the map (and with it {{bbox}}) grows too */
+/* the query's share is 38.2% across and, stacked, down: the map and the query are in the golden ratio */
+main { display: grid; grid-template-columns: minmax(280px, var(--left-w, 38.2%)) 1fr; grid-template-rows: minmax(0, 1fr); height: calc(100% - 48px); }
+#left { grid-column: 1; grid-row: 1; } #right { grid-column: 2; grid-row: 1; }
+/* the line between the query and the map is dragged to resize them (app.js): an invisible grip over it,
+   placed in the query's cell and reaching over the line; it shows the line in the accent colour while used */
+#split { grid-column: 1; grid-row: 1; justify-self: end; width: 9px; margin-right: -5px; position: relative; z-index: 4;
+  cursor: col-resize; touch-action: none; outline: none; }
+#split::after { content: ""; position: absolute; top: 0; bottom: 0; left: 3px; width: 3px; }
+#split:hover::after, #split.drag::after, #split:focus-visible::after { background: var(--accent); }
+body[data-splitting="cols"], body[data-splitting="cols"] * { cursor: col-resize !important; user-select: none; }
+body[data-splitting="rows"], body[data-splitting="rows"] * { cursor: row-resize !important; user-select: none; }
+body[data-busy], body[data-busy] * { cursor: progress !important; }   /* a library is opening (libraries.js) */
+@media (pointer: coarse) { #split { width: 17px; margin-right: -9px; } #split::after { left: 7px; } }
+#left { display: flex; flex-direction: column; border-right: 1px solid var(--border); min-width: 0; min-height: 0; }
+#toolbar { display: flex; gap: 8px; align-items: center; padding: 8px 10px; border-bottom: 1px solid var(--border); background: var(--panel); flex-wrap: wrap; }
+#toolbar label { color: var(--muted); font-size: 12.5px; display: flex; gap: 4px; align-items: center; }
+#examples { max-width: 210px; }
+#editor { flex: 1; min-height: 0; overflow: hidden; }
+.CodeMirror { height: 100%; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  background: var(--code-bg); color: var(--text); }
+.CodeMirror-gutters { background: var(--code-bg); border-right: 1px solid var(--border); }
+.CodeMirror-linenumber { color: var(--muted); }
+.CodeMirror-cursor { border-left-color: var(--text); }
+/* CodeMirror 5's own colours (.cm-s-default .cm-keyword: #708 …) are meant for white: the theme's colours win here */
+.cm-s-default .cm-keyword { color: var(--kw); } .cm-s-default .cm-string { color: var(--str); } .cm-s-default .cm-number { color: var(--num); }
+.cm-s-default .cm-comment { color: var(--cmt); font-style: italic; } .cm-s-default .cm-operator { color: var(--op); } .cm-s-default .cm-variable-2 { color: var(--accent); }
+.cm-s-default .cm-meta { color: var(--op); font-weight: 600; }
+#status { padding: 7px 12px; border-top: 1px solid var(--border); background: var(--panel); font-size: 12.5px; color: var(--muted); min-height: 32px; }
+#status.ok { color: var(--ok); } #status.err { color: var(--err); }
+#status button { margin-left: 6px; font-size: 12px; padding: 2px 8px; }
+#right { display: flex; flex-direction: column; min-width: 0; min-height: 0; }
+#tabs { position: relative; display: flex; gap: 2px; padding: 6px 8px 0; background: var(--panel); border-bottom: 1px solid var(--border); }
+#tabs button { border: 0; border-bottom: 2px solid transparent; border-radius: 0; background: none; padding: 6px 12px; color: var(--muted); }
+#tabs button.active { color: var(--text); border-bottom-color: var(--accent); }
+#tabs .badge[hidden] { display: none; }
+#tabs .badge { display: inline-block; min-width: 18px; padding: 0 5px; margin-left: 4px; border-radius: 9px; font-size: 11px;
+  background: var(--warn-bg); color: var(--warn); }
+.view { flex: 1; min-height: 0; display: none; overflow: auto; }
+.view.active { display: block; }
+#v-map { position: relative; }
+#map { height: 100%; }
+#basemap { position: absolute; top: 10px; left: 10px; z-index: 2; font-size: 12.5px; padding: 3px 6px; box-shadow: 0 1px 4px rgba(0,0,0,.2); }
+#basemap[hidden] { display: none; }
+.maplibregl-popup-content { font-size: 12.5px; max-height: 340px; overflow: auto; background: var(--panel); color: var(--text); padding: 10px 12px; }
+.maplibregl-popup-tip { border-top-color: var(--panel) !important; border-bottom-color: var(--panel) !important; }
+.maplibregl-popup-close-button { color: var(--muted); font-size: 16px; }
+.maplibregl-popup-content table { border-collapse: collapse; margin-top: 4px; }
+.maplibregl-popup-content td { padding: 1px 6px 1px 0; vertical-align: top; overflow-wrap: anywhere; }
+.maplibregl-popup-content td:first-child { color: var(--muted); white-space: nowrap; }
+.acts { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+.acts a, .acts button { font-size: 12px; padding: 2px 7px; border: 1px solid var(--border); border-radius: 5px;
+  text-decoration: none; color: var(--text); background: var(--panel); }
+.maplibregl-popup-content hr { border: 0; border-top: 1px solid var(--border); margin: 8px 0; }
+.dbar { padding: 6px 10px; border-bottom: 1px solid var(--border); background: var(--panel); display: flex; gap: 8px;
+  align-items: center; flex-wrap: wrap; position: sticky; top: 0; z-index: 1; }
+#data pre { margin: 0; padding: 12px; font: 12px/1.45 ui-monospace, Menlo, monospace; white-space: pre; }
+#table table { border-collapse: collapse; font-size: 12.5px; width: 100%; }
+#table th, #table td { border-bottom: 1px solid var(--border); padding: 4px 8px; text-align: left; vertical-align: top; }
+#table th { position: sticky; top: 41px; background: var(--panel); cursor: pointer; white-space: nowrap; }
+#table td.num { text-align: right; font-variant-numeric: tabular-nums; }
+#notes { padding: 12px; }
+.note { padding: 9px 12px; border-radius: 8px; margin-bottom: 8px; background: var(--warn-bg); color: var(--warn); }
+.note.err { background: var(--err-bg); color: var(--err); }
+.note.info { background: color-mix(in srgb, var(--accent) 9%, transparent); color: var(--text); }
+.note button { margin-top: 8px; margin-right: 6px; }
+.note pre { white-space: pre-wrap; margin: 6px 0 0; font: 12px ui-monospace, Menlo, monospace; color: var(--text); }
+.empty { color: var(--muted); padding: 24px; }
+.empty p { margin: 0 0 10px; }
+/* dialogs */
+.overlay { position: fixed; inset: 0; background: rgba(10, 14, 20, .45); display: flex; align-items: center; /* later dialogs stack higher */
+  justify-content: center; z-index: 2000; padding: 16px; }
+.overlay[hidden] { display: none; }
+.card { background: var(--panel); color: var(--text); border: 1px solid var(--border); border-radius: 12px;
+  box-shadow: 0 12px 40px rgba(0,0,0,.25); width: min(520px, 100%); padding: 20px 22px; max-height: calc(100vh - 32px); overflow: auto; }
+.card h2 { margin: 0 0 4px; font-size: 16px; }
+.card h3 { font-size: 13px; margin: 18px 0 8px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.card .sub { color: var(--muted); font-size: 12.5px; margin-bottom: 14px; overflow-wrap: anywhere; }
+.bar { height: 10px; border-radius: 5px; background: var(--border); overflow: hidden; position: relative; }
+.bar > div { height: 100%; background: var(--accent); width: 0; transition: width .3s; }
+.bar.indet > div { width: 35%; position: absolute; animation: slide 1.2s ease-in-out infinite; }
+#dl { z-index: 2100; }              /* the progress and confirmation dialog opens over Libraries */
+@keyframes slide { from { left: -35%; } to { left: 100%; } }
+.prog-stats { display: flex; justify-content: space-between; gap: 12px; margin-top: 8px; font-size: 12.5px; color: var(--muted);
+  font-variant-numeric: tabular-nums; }
+.dl-grid { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; font-size: 13.5px; }
+.dl-grid dt { color: var(--muted); } .dl-grid dd { margin: 0; font-variant-numeric: tabular-nums; }
+.dl-msg { padding: 9px 12px; border-radius: 8px; margin-top: 10px; background: var(--warn-bg); color: var(--warn); }
+.dl-msg.err { background: var(--err-bg); color: var(--err); }
+.dl-msg.ok { background: color-mix(in srgb, var(--ok) 14%, transparent); color: var(--ok); }
+pre.cmd { white-space: pre-wrap; overflow-wrap: anywhere; font: 12.5px ui-monospace, Menlo, monospace; background: var(--code-bg);
+  border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; }
+#excard { width: min(600px, 100%); }
+.exgrid { display: grid; grid-template-columns: max-content 1fr; gap: 6px 12px; align-items: center; }
+.exgrid button { text-align: left; }
+.prog-line { margin-top: 10px; font: 11.5px ui-monospace, Menlo, monospace; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#libcard { width: min(860px, 100%); max-height: calc(100vh - 32px); overflow: auto; }
+#libcard h3:first-of-type { margin-top: 10px; }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 8px; }
+@media (max-width: 760px) { .choices { grid-template-columns: 1fr; } }
+.choice { border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.choice h4 { margin: 0; font-size: 14px; }
+.choice p { margin: 0; font-size: 12.5px; }
+.choice-size { font-variant-numeric: tabular-nums; font-size: 13.5px; min-height: 1.4em; }
+.choice-note { font-size: 12px; }
+.choice[hidden] { display: none; }
+.choice.wide { grid-column: 1 / -1; }
+#libcard details { margin-top: 10px; }
+#libcard details summary { cursor: pointer; }
+#libcard table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#libcard th, #libcard td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+#libcard td.num, #libcard th.num { text-align: right; font-variant-numeric: tabular-nums; }
+#libcard tr.active td { background: color-mix(in srgb, var(--accent) 9%, transparent); }
+#libcard td .acts { justify-content: flex-end; margin: 0; flex-wrap: nowrap; }
+#libcard .small { display: block; color: var(--muted); font-size: 11.5px; }
+.pill { display: inline-block; font-size: 11px; padding: 0 6px; border-radius: 8px; background: var(--accent); color: var(--accent-text); margin-left: 6px; }
+.row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+.row input[type=text] { font: inherit; padding: 5px 8px; border: 1px solid var(--border); border-radius: 6px; background: var(--panel); color: var(--text); min-width: 0; }
+.danger { color: var(--err); }
+.tablewrap { overflow-x: auto; }
+.muted { color: var(--muted); font-size: 12.5px; }
+select optgroup { font-weight: 600; }
+#wizcard { width: min(640px, 100%); }
+#wiz-in { width: 100%; font: 15px ui-monospace, Menlo, monospace; padding: 8px 10px; border: 1px solid var(--border); border-radius: 6px; background: var(--code-bg); color: var(--text); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin: 10px 0; }
+.chips button { font: 12.5px ui-monospace, Menlo, monospace; padding: 3px 8px; border-radius: 12px; }
+#wizcard dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 14px; font-size: 12.5px; margin: 10px 0 0; }
+#wizcard dt { font-family: ui-monospace, Menlo, monospace; white-space: nowrap; }
+#wizcard dd { margin: 0; color: var(--muted); }
+#wiz-out { white-space: pre-wrap; font: 12px ui-monospace, Menlo, monospace; background: var(--code-bg); border: 1px solid var(--border); border-radius: 6px; padding: 8px; margin-top: 10px; max-height: 220px; overflow: auto; }
+#wiz-out[hidden] { display: none; }
+/* phones, and tablets upright: the editor above a full-width map, instead of a narrow map beside it */
+@media (max-width: 760px), (min-width: 761px) and (max-width: 1100px) and (orientation: portrait) {
+  main { grid-template-columns: 1fr; grid-template-rows: minmax(0, var(--top-h, 38.2%)) minmax(0, 1fr); height: calc(100dvh - 48px); }
+  #left { border-right: 0; border-bottom: 1px solid var(--border); }
+  #right { grid-column: 1; grid-row: 2; }
+  #split { justify-self: stretch; align-self: end; width: auto; height: 9px; margin: 0 0 -5px; cursor: row-resize; }
+  #split::after { top: 3px; bottom: auto; left: 0; right: 0; width: auto; height: 3px; }
+  @media (pointer: coarse) { #split { width: auto; height: 17px; margin: 0 0 -9px; } #split::after { left: 0; top: 7px; } }
+}
+@media (max-width: 760px) {
+  header { gap: 8px; padding: 0 10px; }
+  header .meta { font-size: 12px; }
+}
+/* feedback: hover, pressed, keyboard focus (from the browser version) */
+button, select { transition: background-color .12s, border-color .12s, box-shadow .12s, transform .05s; }
+@media (any-hover: hover) {
+  button:not(:disabled):hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--border)); background-color: color-mix(in srgb, var(--accent) 7%, var(--panel)); }
+  button.primary:not(:disabled):hover { background-color: color-mix(in srgb, var(--accent) 86%, black); border-color: color-mix(in srgb, var(--accent) 86%, black); }
+}
+button:not(:disabled):active { transform: translateY(1px); background-color: color-mix(in srgb, var(--accent) 16%, var(--panel)); box-shadow: inset 0 1px 3px rgba(0,0,0,.18); }
+button.primary:not(:disabled):active { background-color: color-mix(in srgb, var(--accent) 74%, black); }
+button.stop, button.stop:not(:disabled):hover { background-color: var(--err); border-color: var(--err); color: var(--panel); }
+button:focus-visible, select:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+#tabs button:not(:disabled):hover, #tabs button:not(:disabled):active { background: none; box-shadow: none; transform: none; color: var(--text); }
+/* a query that takes a while: spinner in the status line, a moving bar under the tabs */
+.spinner { display: inline-block; width: 12px; height: 12px; margin-right: 7px; vertical-align: -2px; border: 2px solid currentColor;
+  border-right-color: transparent; border-radius: 50%; animation: spin .7s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+/* over the tab bar's bottom edge, not in the flow: showing it mustn't resize the map (a resize moves the view) */
+#busybar { position: absolute; left: 0; right: 0; bottom: 0; height: 3px; overflow: hidden; z-index: 1; }
+#busybar[hidden] { display: none; }
+#busybar > div { position: absolute; width: 30%; height: 100%; background: var(--accent); animation: slide 1.1s ease-in-out infinite; }
+@media (prefers-reduced-motion: reduce) { .spinner, #busybar > div { animation-duration: 3s; } }
+header button { white-space: nowrap; flex: none; }
+header button.link { background: none; border-color: transparent; color: var(--muted); padding-left: 4px; padding-right: 4px; text-decoration: none; }
+header button.link:hover { color: var(--text); text-decoration: underline; }
+#privcard { max-width: 620px; }
+#privcard ul { margin: 6px 0 10px; padding-left: 20px; }
+#privcard li { margin: 4px 0; }
+#privcard p { margin: 8px 0; }
+#savedcard table { width: 100%; border-collapse: collapse; font-size: 13px; }
+#savedcard td { padding: 6px 8px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+#savedcard td .acts { display: flex; gap: 6px; justify-content: flex-end; flex-wrap: wrap; margin: 0; }
+#wiz-count { min-height: 1.4em; margin-top: 2px; }
+#wizov { align-items: flex-start; }
+#wizcard { margin-top: min(6vh, 48px); }
+#wiz-suggest { min-height: 34px; }
+#wiz-suggest:empty { min-height: 0; }
+.chips button small { color: var(--muted); margin-left: 4px; }
+#wiz-suggest:not(:empty)::before, #wiz-chips::before { font: 11.5px system-ui, sans-serif; text-transform: uppercase;
+  letter-spacing: .04em; color: var(--muted); align-self: center; margin-right: 2px; }
+#wiz-suggest:not(:empty)::before { content: "Suggestions"; }
+#wiz-chips::before { content: "Examples"; }
+#wiz-suggest button { border-radius: 6px; border-color: color-mix(in srgb, var(--accent) 50%, var(--border));
+  background: color-mix(in srgb, var(--accent) 10%, var(--panel)); color: var(--text); }
+#wiz-chips button { border-style: dashed; background: transparent; color: var(--muted); font-family: system-ui, sans-serif; }
+#area-offer { position: absolute; top: 10px; left: 50%; transform: translateX(-50%); z-index: 3; display: flex; gap: 8px;
+  align-items: center; max-width: calc(100% - 120px); padding: 6px 8px 6px 12px; border-radius: 8px; font-size: 13px;
+  background: var(--panel); color: var(--text); border: 1px solid var(--border); box-shadow: 0 2px 10px rgba(0,0,0,.2); }
+#area-offer[hidden] { display: none; }
+#lib-job[hidden] { display: none; }      /* .row's display: flex would show it */
+#area-offer span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#area-offer button { white-space: nowrap; padding: 3px 9px; }
+.swatch { display: inline-block; width: 11px; height: 11px; margin-right: 5px; vertical-align: -1px; border: 1px solid var(--border); border-radius: 2px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Bypass</h1>
+  <span class="meta" id="meta">loading…</span>
+  <span class="spacer"></span>
+  <button id="privbtn" class="link" title="Privacy, licence and credits">About</button>
+  <button id="libbtn" title="Get and manage map data">Map data</button>
+  <button id="copyapi" title="Copy this server's Overpass API URL">API URL</button>
+</header>
+<main>
+  <section id="left">
+    <div id="toolbar">
+      <button class="primary" id="run" title="Run (Ctrl/Cmd+Enter)">Run</button>
+      <button id="wizbtn" title="Build a query from a short description (Overpass Turbo's wizard)">Wizard</button>
+      <button id="savebtn" title="Save this query to Examples">Save</button>
+      <button id="exportbtn" title="Export the result, load it into JOSM, or copy the query">Export</button>
+      <button id="share" title="Copy a link to this query and map view">Share</button>
+      <select id="examples" aria-label="Example queries"><option value="">Examples…</option></select>
+      <label title="Zoom the map to the results after each run"><input type="checkbox" id="fit"> zoom to data</label>
+      <label><input type="checkbox" id="untagged"> untagged nodes</label>
+    </div>
+    <div id="editor"></div>
+    <div id="status">Ctrl/Cmd+Enter runs the query. {{bbox}} is the map view. Queries run on this computer.</div>
+  </section>
+  <div id="split" role="separator" tabindex="0" aria-label="Resize the query and the map" aria-valuemin="0" aria-valuemax="100"
+       title="Drag to resize; double-click for the usual sizes"></div>
+  <section id="right">
+    <nav id="tabs">
+      <button data-v="map" class="active">Map</button>
+      <button data-v="data">Data</button>
+      <button data-v="table">Table</button>
+      <button data-v="notes">Notes<span class="badge" id="nbadge" hidden>0</span></button>
+      <div id="busybar" hidden><div></div></div>
+    </nav>
+    <div class="view active" id="v-map"><div id="map"></div><div id="area-offer" role="status" hidden><span></span><button class="open primary"></button><button class="close" aria-label="Don't offer this library">×</button></div><select id="basemap" title="Background map" aria-label="Background map"></select></div>
+    <div class="view" id="v-data"><div id="data"><div class="empty">Run a query to see the raw response.</div></div></div>
+    <div class="view" id="v-table"><div id="table"><div class="empty">Run a query to see a table.</div></div></div>
+    <div class="view" id="v-notes"><div id="notes"><div class="empty">No notes.</div></div></div>
+  </section>
+</main>
+
+<!-- progress of a download, an added region or an update -->
+<div class="overlay" id="dl" hidden role="dialog" aria-modal="true" aria-labelledby="dl-title">
+  <div class="card">
+    <h2 id="dl-title">Download</h2>
+    <div class="sub" id="dl-sub"></div>
+    <div id="dl-body"></div>
+    <div id="dl-prog" hidden>
+      <div class="bar indet" id="pg-bar"><div></div></div>
+      <div class="prog-stats"><span id="pg-left"></span><span id="pg-right"></span></div>
+      <div class="prog-line" id="pg-line"></div>
+      <p class="muted" id="pg-note"></p>
+    </div>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button id="dl-secondary">Cancel</button><button id="dl-primary" class="primary">Download</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="libov" hidden role="dialog" aria-modal="true" aria-labelledby="lib-title">
+  <div class="card" id="libcard">
+    <div class="row" style="justify-content:space-between"><h2 id="lib-title">Map data</h2><button id="lib-close">Close</button></div>
+    <div id="lib-get">
+    <h3>Get data for the map view</h3>
+    <div class="sub" id="get-where"></div>
+    <div class="dl-msg ok" id="get-covered" hidden></div>
+    <div class="choices">
+      <div class="choice" id="ch-area">
+        <h4>Just this area</h4>
+        <p class="muted">From Open Planet Data. Ready in seconds. Reloaded after each daily release.</p>
+        <div class="choice-size" id="ch-area-size"></div>
+        <div class="row"><button class="primary" id="ch-area-btn" disabled>Download this area</button></div>
+        <div class="muted choice-note" id="ch-area-note"></div>
+      </div>
+      <div class="choice" id="ch-region" hidden>
+        <h4>A whole region</h4>
+        <p class="muted" id="ch-region-intro">A <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a>
+          extract around the map centre. Downloaded once, then updated daily,
+          <a href="https://blog.geofabrik.de/index.php/2025/09/10/download-responsibly/" target="_blank" rel="noopener">as Geofabrik asks</a>.
+          Best for a place you keep working in.</p>
+        <div class="muted choice-note" id="lib-findnote"></div>
+        <div class="tablewrap"><table id="lib-regions"></table></div>
+      </div>
+      <div class="choice wide" id="ch-planet" hidden>
+        <h4>The entire planet</h4>
+        <p class="muted">Every place, from Open Planet Data (<span id="ch-planet-size"></span>). Update applies daily
+          changes in a few minutes.</p>
+        <div class="row"><button id="ch-planet-btn">Terminal command…</button><span class="muted choice-note" id="ch-planet-note"></span></div>
+      </div>
+    </div>
+    </div>
+    <h3>On this computer</h3>
+    <div class="sub" id="lib-dir"></div>
+    <div id="lib-disk"></div>
+    <div id="lib-stopped" hidden></div>
+    <div class="row" id="lib-job" hidden><span class="spinner"></span><span></span><button>Show progress</button></div>
+    <div class="tablewrap"><table id="lib-files"></table></div>
+    <p class="muted" id="lib-note"></p>
+  </div>
+</div>
+
+<div class="overlay" id="exportov" hidden role="dialog" aria-modal="true" aria-labelledby="ex-title">
+  <div class="card" id="excard">
+    <div class="row" style="justify-content:space-between"><h2 id="ex-title">Export</h2><button id="ex-close">Close</button></div>
+    <div class="sub" id="ex-sub"></div>
+    <h3>Data</h3>
+    <p class="muted ex-licence">Data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, ODbL. Credit OpenStreetMap when you share it. Databases made from it stay ODbL.</p>
+    <div class="exgrid">
+      <button id="ex-geojson">GeoJSON</button><span class="muted">for QGIS, uMap, MapLibre and most GIS tools</span>
+      <button id="ex-gpx">GPX</button><span class="muted">for GPS devices and apps</span>
+      <button id="ex-kml">KML</button><span class="muted">for Google Earth, with the tags</span>
+      <button id="ex-csv">CSV table</button><span class="muted">one row per object, one column per tag, for spreadsheets</span>
+      <button id="ex-raw">Raw data</button><span class="muted">the result exactly as the server sent it</span>
+    </div>
+    <h3>Edit</h3>
+    <div class="exgrid">
+      <button id="ex-josm">Load into JOSM</button><span class="muted">to edit. Needs JOSM's Remote Control on.</span>
+    </div>
+    <h3>Query</h3>
+    <div class="exgrid">
+      <button id="ex-query">Copy query</button><span class="muted">the text in the editor</span>
+      <button id="ex-url">Copy API URL</button><span class="muted">for scripts and OSMnx</span>
+      <button id="ex-link">Copy link</button><span class="muted">this query and map view</span>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="wizov" hidden role="dialog" aria-modal="true" aria-labelledby="wiz-title">
+  <div class="card" id="wizcard">
+    <div class="row" style="justify-content:space-between"><h2 id="wiz-title">Wizard</h2><button id="wiz-close">Close</button></div>
+    <div class="sub">Describe what to find. It becomes a query you can edit.</div>
+    <input type="text" id="wiz-in" placeholder="e.g. Drinking Water, or amenity=cafe and wheelchair=yes" autocomplete="off" spellcheck="false">
+    <div class="chips" id="wiz-suggest" aria-label="Suggestions from the map view"></div>
+    <div class="muted" id="wiz-count" aria-live="polite"></div>
+    <div class="dl-msg" id="wiz-planet" hidden>On the planet, "in …" and "around …" need a place index. Build it once
+      in a terminal: <code>python -m osm_bypass.geocoding.places &lt;planet.gol&gt;</code>. Without it, only the map view
+      is searched.</div>
+    <div class="chips" id="wiz-chips"></div>
+    <div class="row"><label class="muted"><input type="radio" name="wiz-out" value="geom" checked> full geometry</label>
+      <label class="muted"><input type="radio" name="wiz-out" value="center"> one point each</label></div>
+    <div id="wiz-msg"></div>
+    <pre id="wiz-out" hidden></pre>
+    <details style="margin-top:8px"><summary class="muted">Syntax</summary>
+      <dl>
+        <dt>Drinking Water</dt><dd>a feature name from iD (synonyms work too: "water fountain")</dd>
+        <dt>amenity=cafe</dt><dd>a tag</dd>
+        <dt>shop=*</dt><dd>has the key, any value</dd>
+        <dt>opening_hours!=*</dt><dd>doesn't have the key</dd>
+        <dt>name~castle</dt><dd>value matches a regular expression; name~/castle/i ignores case</dd>
+        <dt>… and … / … or …</dt><dd>combine conditions; brackets work</dd>
+        <dt>type:node</dt><dd>only points (or way, relation)</dd>
+        <dt>… in <span class="wiz-place">Paris</span></dt><dd>inside a named area, looked up in the library</dd>
+        <dt>… around <span class="wiz-place">Paris</span></dt><dd>within 1 km of a place, looked up in the library</dd>
+        <dt>… global</dt><dd>the whole library instead of the map view</dd>
+        <dt>cafe without a wheelchair tag</dt><dd>no wheelchair tag (not the same as wheelchair=no). "with" finds any value.</dd>
+        <dt>pub named crown</dt><dd>name contains the word, any case</dd>
+        <dt>bench within 200 m of <span class="wiz-place">Paris</span></dt><dd>around a place, with your own radius (m or km)</dd>
+        <dt>cafes within 200 m of a pub</dt><dd>near any pub. "near" alone is 100 m.</dd>
+        <dt>shop not checked for 2 years</dt><dd>check_date older than that, or none</dd>
+      </dl>
+    </details>
+    <div class="row" style="justify-content:flex-end;margin-top:14px">
+      <button id="wiz-insert">Insert query</button><button id="wiz-run" class="primary">Insert and run</button>
+    </div>
+  </div>
+</div>
+
+<div class="overlay" id="savedov" hidden role="dialog" aria-modal="true" aria-labelledby="sv-title">
+  <div class="card" id="savedcard">
+    <div class="row" style="justify-content:space-between"><h2 id="sv-title">Saved queries</h2><button id="sv-close">Close</button></div>
+    <div class="sub">Saved in this browser only.</div>
+    <div class="tablewrap"><table id="sv-list"></table></div>
+  </div>
+</div>
+<div class="overlay" id="privov" hidden role="dialog" aria-modal="true" aria-labelledby="pv-title">
+  <div class="card" id="privcard">
+    <div class="row" style="justify-content:space-between"><h2 id="pv-title">About Bypass</h2><button id="pv-close">Close</button></div>
+    <h3>Privacy</h3>
+    <p>Queries run on this computer, on the open library: their text and results aren't sent anywhere. This page has no accounts, cookies, analytics or tracking.</p>
+    <p>These servers are contacted, and each sees this computer's IP address:</p>
+    <ul>
+      <li>the <strong>background map</strong>: OpenFreeMap, or openstreetmap.org's tiles if you pick them. It also sees which part of the world you look at. "No basemap" avoids it;</li>
+      <li><strong>Geofabrik</strong>, when you add or update a region: download.geofabrik.de (another source if the server was started with <code>--region-index</code>, none with <code>--no-regions</code>);</li>
+      <li><strong>planet.openstreetmap.org</strong>, when the planet library is updated (about 115 MB of changes a day);</li>
+      <li>the <strong>bundle</strong>, when you load an area (e.g. download.openplanetdata.com). It logs the file, time, user agent, country and a keyed hash of the IP, with no time limit (<a href="https://openplanetdata.com/privacy/" target="_blank" rel="noopener">privacy policy</a>);</li>
+      <li>any address a query's <code>style:</code> section names (styles, tiles, icons). A shared link whose query does this doesn't run until you press Run.</li>
+    </ul>
+    <p>Only when you click: <strong>Load into JOSM</strong> talks to JOSM on this computer, which then downloads the objects from the OpenStreetMap API. Links to openstreetmap.org, Wikidata and other sites open those sites.</p>
+    <p><strong>Kept in this browser</strong>: saved queries and settings. <strong>Share links</strong> carry the query and map view in the address.</p>
+    <h3>Licence</h3>
+    <p>Bypass is free software under the GNU Affero General Public License 3.0 or later: its source is at <a href="https://github.com/osmuser63783/bypass-py" target="_blank" rel="noopener">github.com/osmuser63783/bypass-py</a>, where bugs and questions are welcome too. It comes with no warranty, and the map data may be incomplete, wrong or out of date: check before you rely on it.</p>
+    <h3>Credits</h3>
+    <ul>
+      <li>Map data &copy; <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">OpenStreetMap contributors</a>, under the ODbL. Regions, when the server offers them, come from <a href="https://download.geofabrik.de" target="_blank" rel="noopener">Geofabrik</a>; the planet bundle from <a href="https://openplanetdata.com" target="_blank" rel="noopener">Open Planet Data</a>.</li>
+      <li>The query language is the <a href="https://github.com/drolbr/Overpass-API" target="_blank" rel="noopener">Overpass API</a>'s, by Roland Olbricht et al.; parts are ported from its source. Data access by <a href="https://www.geodesk.com" target="_blank" rel="noopener">GeoDesk</a>.</li>
+      <li>Shortcuts and the Wizard come from <a href="https://github.com/tyrasd/overpass-turbo" target="_blank" rel="noopener">Overpass Turbo</a> by Martin Raifer; feature names from iD's tagging schema; value links from tag2link; front-matter styling follows <a href="https://overpass-ultra.us" target="_blank" rel="noopener">Overpass Ultra</a>.</li>
+      <li>Built with MapLibre GL JS, CodeMirror and js-yaml; basemaps by <a href="https://openfreemap.org" target="_blank" rel="noopener">OpenFreeMap</a>.</li>
+    </ul>
+    <p class="muted">Full notices: NOTICE.md in Bypass's source.</p>
+  </div>
+</div>
+
+<!-- ui-map.js is a module (MapLibre 6); the bridge puts its names on globalThis, and `defer` runs the classic
+     scripts after it, in order. start() waits for all of them. -->
+<script type="module" src="ui-map-bridge.js"></script>
+<script defer src="examples.js"></script>
+<script defer src="vendor/overpass-wizard.js"></script>
+<script defer src="app.js"></script>
+<script defer src="wizard.js"></script>
+<script defer src="export.js"></script>
+<script defer src="libraries.js"></script>
+<script defer src="rundialog.js"></script>
+</body>
+</html>

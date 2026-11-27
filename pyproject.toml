@@ -1,0 +1,35 @@
+[build-system]
+requires = ["setuptools==80.9.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "osm-bypass"
+version = "0.0.1"
+description = "Overpass QL on a local GeoDesk GOL, with Overpass's answers (no metadata or history); HTTP API and web UI"
+readme = "README.md"
+license = "AGPL-3.0-or-later"
+requires-python = ">=3.12"                # numpy 2.5.4 has Windows wheels from 3.12
+# The tested versions and newer ones up to the next major (geodesk: up to the next minor, the engine relies
+# on how it behaves). requirements.lock has the tested versions with their hashes.
+dependencies = [
+    "geodesk>=2.3.2,<2.4",              # 2.3.2: the tag index in any clause order; a store and its lock released
+    "shapely>=2.2.0,<3",
+    "numpy>=2.5.4,<3",                  # used directly (spatial, around)
+    "orjson>=3.13.0,<4",                # JSON answers (engine._rendered)
+    "regex>=2026.11.9",                 # query regexes, with a timeout (userregex); calendar versions
+    "truststore>=0.10.5,<1",            # certificates checked by the system's trust store (agent.urlopen)
+]
+
+[project.urls]
+Source = "https://github.com/osmuser63783/bypass-py"
+Issues = "https://github.com/osmuser63783/bypass-py/issues"
+
+[project.scripts]
+bypass = "osm_bypass.__main__:main"
+
+[tool.setuptools]
+packages = ["osm_bypass", "osm_bypass.language", "osm_bypass.engine", "osm_bypass.geo", "osm_bypass.output",
+            "osm_bypass.data", "osm_bypass.server", "osm_bypass.geocoding"]   # setuptools leaves out unlisted ones
+
+[tool.setuptools.package-data]
+"osm_bypass.server" = ["web/*", "web/vendor/*", "web/vendor/*/*", "web/data/*", "icons/*"]

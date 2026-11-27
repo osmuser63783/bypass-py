@@ -1,0 +1,7 @@
+# Bypass runtime (python -m osm_bypass: the command line, the server and its page)
+geodesk==2.3.2
+shapely==2.2.0
+numpy==2.5.4
+orjson==3.13.0
+regex==2026.11.9
+truststore==0.10.5

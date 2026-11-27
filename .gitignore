@@ -1,0 +1,17 @@
+# Python
+.venv/
+__pycache__/
+*.pyc
+*.egg-info/
+build/
+dist/
+
+# Map data and tools fetched at run time
+*.gol
+*.gob
+*.osm.pbf
+gol-*/
+
+# macOS folder metadata, and Claude Code's bookkeeping folders
+.DS_Store
+.claude/
