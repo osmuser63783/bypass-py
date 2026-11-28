@@ -23,7 +23,7 @@ With pip, in a virtual environment (Python 3.12 or later):
 
 ```bash
 python3 -m venv ~/bypass-env && source ~/bypass-env/bin/activate
-pip install https://github.com/osmuser63783/bypass-py/archive/refs/tags/v0.0.1.zip
+pip install https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl
 ```
 
 `bypass` then works in terminals where that environment is active: in a new terminal, run
@@ -45,7 +45,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 Then:
 
 ```bash
-uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/archive/refs/tags/v0.0.1.zip"
+uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl"
 ```
 
 If `bypass` isn't found after installing with uv, run `uv tool update-shell` and open a new terminal. To use the
@@ -64,7 +64,7 @@ winget install astral-sh.uv
 Close PowerShell and open it again, then run:
 
 ```powershell
-uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/archive/refs/tags/v0.0.1.zip"
+uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl"
 ```
 
 If PowerShell says *The term 'uv' is not recognized as the name of a cmdlet, function, script file, or operable
