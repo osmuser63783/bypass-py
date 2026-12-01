@@ -2,10 +2,11 @@
 # Copyright (C) 2026 the Bypass authors
 """Query statements (`node[…](…)`, `way.a(…)`, `area[…]`, `derived.x[…]`).
 
-A query is answered in steps: classify its filters; refuse it if they are too weak (as Overpass does);
-collect candidates from the narrowest source (input sets and recursion filters, IDs, or a GeoDesk scan
-using GOQL for the exact tag filters and the filled spatial geometry as a superset); narrow them to
-Overpass's outline semantics; then apply the remaining tag filters and `if:` evaluators.
+A query is answered in steps: classify its filters; add Overpass's "Filters too weak" remark if only
+`if:` is left (and read everything, as Overpass does); collect candidates from the narrowest source
+(input sets and recursion filters, IDs, or a GeoDesk scan using GOQL for the exact tag filters and the
+filled spatial geometry as a superset); narrow them to Overpass's outline semantics; then apply the
+remaining tag filters and `if:` evaluators.
 """
 
 from __future__ import annotations
@@ -36,7 +37,7 @@ from osm_bypass.engine.tagfilter import (accepts_untagged, derived_tag_matches, 
 STANDALONE_CRITERIA = {
     ql.Ids: lambda t: t in ("node", "way", "relation"),
     ql.Bbox: lambda t: t == "node", ql.Around: lambda t: t == "node", ql.Poly: lambda t: t == "node",
-    ql.Pivot: lambda t: t == "node", ql.RelFilter: lambda t: t != "nwr",
+    ql.Pivot: lambda t: t == "node", ql.RelFilter: lambda t: t != "nwr", ql.WayCount: lambda t: t != "nwr",
 }
 _SPATIAL = (ql.Bbox, ql.Around, ql.InArea, ql.Poly, ql.AreaIds)
 _TOO_WEAK = "runtime error: Filters too weak in query statement: specify in addition a bbox, a tag filter, or similar."
@@ -209,9 +210,11 @@ class QueryMixin:
         if pools:
             cand, py_tags = self._candidates_from_pools(pools, types, flt, geoms, ctx), flt.tags
         elif types == "area" and flt.ids:
-            feats = self._area_features(flt.ids)
-            for f in feats:
-                if not self._type_ok(f, types):
+            feats = []
+            for f in self._area_features(flt.ids):
+                if self._type_ok(f, types):
+                    feats.append(f)
+                else:
                     note_cut_area(f, [], ctx)
             cand, py_tags = self._narrow(feats, flt.spatial, geoms, ctx), flt.tags
         elif flt.ids:
