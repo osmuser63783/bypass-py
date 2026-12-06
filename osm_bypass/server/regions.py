@@ -133,8 +133,7 @@ class RegionsMixin:
         out = self._region_rows(hits)
         return {"ok": True, "geofabrik": True, "regions": out, "gol_tool": bool(self.gol_tool),
                 "source": geofabrik.source_name(), "guidance": geofabrik.GUIDANCE_URL if geofabrik.is_geofabrik() else None,
-                "planet": self._planet_offer(),
-                "gol_tool_size": goltool.build_for_this_computer()[1] if not self.gol_tool else None}
+                "planet": self._planet_offer()}
 
     _planet_size = None                  # the planet's size: one HEAD request per server process (_planet_offer)
 
@@ -179,9 +178,7 @@ class RegionsMixin:
                 job["line"] = f"Downloading from {geofabrik.source_name()}"
                 job["can_stop"] = True
         try:
-            if not self.gol_tool:
-                job["line"] = "Downloading GOL Tool from GitHub"
-                self.gol_tool = goltool.install(yes=True, say=lambda *_: None)   # the click was the yes
+            self.gol_tool = goltool.require(self.gol_tool)   # found and able to run, before the region's download
             path = regions.add_region(region.id, self.data_dir, self.gol_tool, yes=True,   # the click was the yes,
                                       index=self._region_index(), progress=progress,    # after the page showed
                                       say=lambda *_: None)                              # size and licence
@@ -276,13 +273,14 @@ class RegionsMixin:
                     self._close()
                     print(f"{name}: updating in place; queries can't run until it's done.", file=sys.stderr,
                           flush=True)
+            self.gol_tool = goltool.require(self.gol_tool)
             job["result"] = update_one(path, self.gol_tool, "server", force=True,   # the click asks for a check now
                                        in_place=job.get("in_place"), ui=PageUpdateUI(self, job, name),
                                        load_ui=PageLoadUI(self, job))
             print(job["result"], file=sys.stderr, flush=True)
         except Cancelled:
             job["cancelled"] = True
-        except (regions.RegionError, OSError) as e:
+        except (regions.RegionError, goltool.GolToolError, OSError) as e:
             job["error"] = str(e)
         finally:
             try:

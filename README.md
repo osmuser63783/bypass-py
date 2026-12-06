@@ -50,7 +50,7 @@ uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases
 
 If `bypass` isn't found after installing with uv, run `uv tool update-shell` and open a new terminal. To use the
 Python API in a project, add the same address there (`uv add` or `pip install`). GOL Tool, GeoDesk's
-command-line tool (under 1 MB), is downloaded the first time it's needed.
+command-line tool that builds and updates libraries, comes with it.
 
 ### Windows
 
@@ -238,17 +238,19 @@ are fetched when needed. Queries never leave your computer. A library (unless it
 | Disk | 200 GB, SSD | 8 GB (20 GB while it's built) | under 1 GB |
 | RAM | 16 GB (8 GB works) | 8 GB | 4 GB |
 
-The install itself is a 15-21 MB download. Tested on macOS (Apple Silicon), Windows (x64) and Linux. GOL Tool, which
-builds and updates libraries, runs on Apple Silicon Macs, Linux (x86-64 and ARM) and Windows on x64, not on Intel
-Macs or Windows on ARM.
+Bypass runs on Macs, on Linux (x86-64) and on Windows (x64). The install itself is a 15-21 MB download. Tested on
+macOS (Apple Silicon), Windows and Linux. GOL Tool, which builds and updates libraries, needs an Apple Silicon Mac
+with macOS 11 or later, or on Linux glibc 2.34 and OpenSSL 3 (Ubuntu 22.04, Debian 12, Fedora 36 and newer). Bypass
+checks that GOL Tool runs before it downloads any map data, and says so if it doesn't.
 
 ## Managing Bypass
 
 - Ctrl-C stops the server
 - `bypass --help` lists every command
 - `bypass --version` says which Bypass you have.
-- Everything is in `~/.osm-bypass`: `libraries/` holds each library's `.gol` with its `.gol.json` and
-  `.gol.places.sqlite`, and `gol-2.5.3/` is GOL Tool.
+- Your map data is in `~/.osm-bypass/libraries`: each library's `.gol` with its `.gol.json` and
+  `.gol.places.sqlite`. (Bypass 0.0.1 also put GOL Tool in `~/.osm-bypass/gol-2.5.3`; it now comes with Bypass,
+  so that folder can go.)
 - To uninstall: `bypass shortcut --remove` if you made one, then `uv tool uninstall osm-bypass` (or `pip uninstall osm-bypass`), then delete `~/.osm-bypass`.
 - Bugs and questions: https://github.com/osmuser63783/bypass-py/issues
 

@@ -279,11 +279,10 @@ class PlanMixin:
 
     def _region_info(self) -> dict:
         """What the page's add-a-region dialogs need besides the region (as regions_near gives them)."""
-        from osm_bypass.data import geofabrik, goltool
+        from osm_bypass.data import geofabrik
         return {"geofabrik": bool(getattr(self, "geofabrik", False)), "gol_tool": bool(self.gol_tool),
                 "source": geofabrik.source_name(),
-                "guidance": geofabrik.GUIDANCE_URL if geofabrik.is_geofabrik() else None,
-                "gol_tool_size": goltool.build_for_this_computer()[1] if not self.gol_tool else None}
+                "guidance": geofabrik.GUIDANCE_URL if geofabrik.is_geofabrik() else None}
 
     def _load_option(self, box) -> dict:
         too_big = box is None or _area_deg2(box) > self.max_load_deg2

@@ -48,7 +48,7 @@ def serve_main(argv) -> int:
     ap.add_argument("--no-regions", action="store_true", help="don't offer whole regions in the page (by default "
                     "Geofabrik's: downloaded once, then kept current with their daily diffs)")
     ap.add_argument("--region-index", help=_REGION_INDEX_HELP)
-    ap.add_argument("--gol-tool", help="path to GOL Tool (default: `gol` on PATH, or the one `bypass get-gol-tool` installed)")
+    ap.add_argument("--gol-tool", help="path to GOL Tool (default: the one that comes with Bypass)")
     ap.add_argument("--ignore-timeouts", action="store_true", help="run every query to the end, whatever its "
                     "[timeout:] (QuickOSM's map presets always ask for 25 s); Stop, or a client that hangs up, still "
                     "ends one")
@@ -99,14 +99,14 @@ def add_region_main(argv) -> int:
     ap.add_argument("--yes", "-y", action="store_true", help="don't ask before downloading")
     ap.add_argument("--keep-pbf", action="store_true", help="keep the downloaded .osm.pbf")
     ap.add_argument("--region-index", help=_REGION_INDEX_HELP)
-    ap.add_argument("--gol-tool", help="GOL Tool's path (default: `gol` on PATH or the one Bypass installed)")
+    ap.add_argument("--gol-tool", help="GOL Tool's path (default: the one that comes with Bypass)")
     a = ap.parse_args(argv)
     a.data = data_folder(a.data)
     _use_region_index(a.region_index)
     from osm_bypass.data import goltool
     from osm_bypass.data.regions import RegionError, add_region
     try:
-        tool = goltool.find_or_install(a.gol_tool, a.yes)
+        tool = goltool.require(a.gol_tool)
         add_region(a.region, a.data, tool, a.yes, a.keep_pbf)
     except (RegionError, goltool.GolToolError) as e:
         print(f"error: {e}", file=sys.stderr)
@@ -124,7 +124,7 @@ def load_area_main(argv) -> int:
     ap.add_argument("--library", default="areas", help="library name (default: areas); more boxes can go into one")
     ap.add_argument("--bundle", default=None, help="bundle URL or file (default: Open Planet Data's planet bundle)")
     ap.add_argument("--yes", "-y", action="store_true", help="don't ask before downloading")
-    ap.add_argument("--gol-tool", help="GOL Tool's path (default: `gol` on PATH or the one Bypass installed)")
+    ap.add_argument("--gol-tool", help="GOL Tool's path (default: the one that comes with Bypass)")
     a = ap.parse_args(argv)
     a.data = data_folder(a.data)
     from osm_bypass.data import bundle as gob, bundle_areas, goltool
@@ -137,7 +137,7 @@ def load_area_main(argv) -> int:
     url = bundle_areas.bundle_url("cli", a.bundle or bundle_areas.PLANET_BUNDLE)
     gol = os.path.join(a.data, a.library + ".gol")
     try:
-        tool = goltool.find_or_install(a.gol_tool, a.yes)
+        tool = goltool.require(a.gol_tool)
         info = gob.read_bundle(url)
         p = bundle_areas.plan(gol, info, box)
         n_areas = len(p["boxes"])
@@ -171,7 +171,7 @@ def add_planet_main(argv) -> int:
                                  "fresher data).")
     ap.add_argument("--data", default=None, help=DATA_HELP)
     ap.add_argument("--yes", "-y", action="store_true", help="don't ask before downloading")
-    ap.add_argument("--gol-tool", help="GOL Tool's path (default: `gol` on PATH or the one Bypass installed)")
+    ap.add_argument("--gol-tool", help="GOL Tool's path (default: the one that comes with Bypass)")
     a = ap.parse_args(argv)
     a.data = data_folder(a.data)
     from osm_bypass.data import goltool, planet
@@ -181,7 +181,7 @@ def add_planet_main(argv) -> int:
         if total:
             print(f"\r{done / 1e9:6.1f} of {total / 1e9:.0f} GB ({100 * done / total:4.1f}%)", end="", flush=True)
     try:
-        tool = goltool.find_or_install(a.gol_tool, a.yes)
+        tool = goltool.require(a.gol_tool)
         path = planet.add_planet(a.data, tool, a.yes, progress=progress)
         print("\nBuilding the planet's place index for {{geocodeArea}} (about 4 minutes on an SSD, much longer on a hard disk) ...")
         from osm_bypass.geocoding import places
@@ -223,21 +223,6 @@ def shortcut_main(argv) -> int:
         print("Removed " + ", ".join(paths) + "." if paths else "There was no Bypass shortcut.")
     else:
         print("Made " + " and ".join(paths) + ". Double-click it to start Bypass; close its window to stop it.")
-    return 0
-
-
-def get_gol_tool_main(argv) -> int:
-    ap = argparse.ArgumentParser(prog="bypass get-gol-tool", description="Download GOL Tool, GeoDesk's "
-                                 "command-line tool that builds and updates libraries, into ~/.osm-bypass "
-                                 "(once; checked against the SHA-256 GeoDesk published).")
-    ap.add_argument("--yes", "-y", action="store_true", help="don't ask before downloading")
-    a = ap.parse_args(argv)
-    from osm_bypass.data import goltool
-    try:
-        goltool.install(a.yes)
-    except goltool.GolToolError as e:
-        print(f"error: {e}", file=sys.stderr)
-        return 1
     return 0
 
 
@@ -295,9 +280,7 @@ def update_main(argv) -> int:
                           "answering, even where it costs the library's size again in free space (ext4, NTFS) or "
                           "more than a quarter of the free space. A planet more than a day behind is caught up one "
                           "daily diff per run either way")
-    ap.add_argument("--gol-tool", help="GOL Tool's path (default: `gol` on PATH or the one Bypass installed)")
-    ap.add_argument("--yes", action="store_true", help="download GOL Tool without asking if it isn't installed "
-                                                     "(for runs without a terminal, such as cron)")
+    ap.add_argument("--gol-tool", help="GOL Tool's path (default: the one that comes with Bypass)")
     a = ap.parse_args(argv)
     a.data = data_folder(a.data)
     import glob
@@ -308,7 +291,7 @@ def update_main(argv) -> int:
     if a.delay is not None and a.delay < 0:
         ap.error("--delay takes a number of hours, 0 or more")
     try:
-        tool = goltool.find_or_install(a.gol_tool, a.yes)
+        tool = goltool.require(a.gol_tool)
     except goltool.GolToolError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1
@@ -364,7 +347,7 @@ def regions_main(argv) -> int:
 _COMMANDS = {"serve": serve_main, "add-region": add_region_main, "load-area": load_area_main,
              "add-planet": add_planet_main,
              "update": update_main,
-             "regions": regions_main, "get-gol-tool": get_gol_tool_main, "build-place-index": build_place_index_main,
+             "regions": regions_main, "build-place-index": build_place_index_main,
              "shortcut": shortcut_main}
 
 
@@ -384,7 +367,7 @@ def main(argv=None) -> int:
         return _COMMANDS[argv[0]](argv[1:])
     ap = argparse.ArgumentParser(prog="bypass", epilog=licence.NOTICE, description="Run Overpass QL against a local GeoDesk GOL. "
                                  "Other commands: serve (HTTP API and web UI), "
-                                 "load-area (a box from the planet bundle), add-planet (the entire planet), update, add-region and regions (Geofabrik's regions, optional), build-place-index ({{geocodeArea}} on the planet), get-gol-tool, shortcut (a desktop shortcut). "
+                                 "load-area (a box from the planet bundle), add-planet (the entire planet), update, add-region and regions (Geofabrik's regions, optional), build-place-index ({{geocodeArea}} on the planet), shortcut (a desktop shortcut). "
                                  f"--version says which Bypass this is. Bugs and questions: {licence.ISSUES_URL}")
     ap.add_argument("--gol", required=True, help="a .gol file, or a library's name in the data folder (e.g. areas)")
     ap.add_argument("--data", help=DATA_HELP + ", where --gol names are looked up")

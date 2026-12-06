@@ -42,10 +42,10 @@ def _data(data: str | None) -> str:
 
 
 def _gol_tool(gol_tool: str | None, say) -> str:
-    """GOL Tool, installed into ~/.osm-bypass on first use (checked against the SHA-256 GeoDesk published)."""
+    """GOL Tool: the one that comes with Bypass (geodesk-gol), or `gol_tool`; checked to run here."""
     from osm_bypass.data import goltool
     try:
-        return goltool.find_or_install(gol_tool, yes=True, say=say)
+        return goltool.require(gol_tool)
     except goltool.GolToolError as e:
         raise BypassError(str(e)) from e
 

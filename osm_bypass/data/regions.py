@@ -5,7 +5,7 @@ page's Map data, the Python API), never unattended.
 
 - add-region: one download of the region's .osm.pbf, checked against Geofabrik's MD5, then
   `gol build -w` (way-node IDs, which is what `gol update` needs; `-u` would add ID indexes that GOL Tool
-  2.5.3 never reads, 1-1.6 GB a region). The download is never retried automatically, disk
+  doesn't read, 1-1.6 GB a region). The download is never retried automatically, disk
   space is checked first, and the .pbf is deleted afterwards (updates use diffs, not new downloads). An add that
   stops (Ctrl-C, a server restart, a failed build) keeps what it downloaded; added again, it continues from
   there, or builds again if only the build was left (`pending_adds`).
@@ -75,7 +75,8 @@ def add_region(region_text: str, data_dir: str, gol_tool: str, yes: bool = False
     how big, and the data's licence (through `say`), then asks unless `yes`. `progress(done, total)`
     reports the download."""
     if not gol_tool:
-        raise RegionError("GOL Tool (`gol`) not found. Install it with `bypass get-gol-tool`, or put `gol` on PATH.")
+        from osm_bypass.data.goltool import NOT_INSTALLED
+        raise RegionError(NOT_INSTALLED)
     data_dir = os.path.abspath(data_dir)
     os.makedirs(data_dir, exist_ok=True)
     index = index or geofabrik.RegionIndex.load(os.path.join(data_dir, ".cache"))

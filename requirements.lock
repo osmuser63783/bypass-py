@@ -1,7 +1,7 @@
 # Every package Bypass installs, with the sha256 of each of its files on PyPI, for every platform (Python 3.12+):
 # pip or uv then refuse anything else. Install with
 #     uv pip install --require-hashes -r requirements.lock      (or: pip install --require-hashes -r requirements.lock)
-# then Bypass itself with --no-deps. The versions are the ones the tests ran on (2026-11-26). Regenerate after
+# then Bypass itself with --no-deps. The versions are the ones the tests ran on (2026-12-18). Regenerate after
 # changing pyproject.toml's dependencies, from a venv where the tests pass:
 #     pip freeze | grep == > /tmp/tested.txt       (pins only: uv refuses the editable checkout as a constraint)
 #     uv pip compile pyproject.toml --universal --generate-hashes --python-version 3.12 -c /tmp/tested.txt \
@@ -37,6 +37,11 @@ geodesk==2.3.2 \
     --hash=sha256:ecaf7e2ca1db1d0bbd36eca907f7028c1d15772d49c2e53462e077cfc4bc89da \
     --hash=sha256:f400752d41c45b956869a05e3862625d85d38beedc9beec724eca88fd0a12f77 \
     --hash=sha256:f9b56901421ae40fe5a0cac63acbad76d51b5f16ad777da20f3ae1f31a9db595
+geodesk-gol==2.5.6 ; platform_machine == 'arm64' and sys_platform == 'darwin' or (platform_machine == 'aarch64' or platform_machine == 'x86_64') and sys_platform == 'linux' or platform_machine == 'AMD64' and sys_platform == 'win32' \
+    --hash=sha256:25793c36ca59e4fbb7c066aa3229d7ffb381e3b3ace72d1a4bc3b6d7e45aabe8 \
+    --hash=sha256:5441f4116d14c1827d14c42c0b95a4c46ea7e5c492fa2ceb8bc57435721f3f65 \
+    --hash=sha256:6b21804a133cc73852d3699c8b9243042c7653a1e3e800b1261d19725797cb1b \
+    --hash=sha256:74b5a46c47d91b4b715f40b52bf69457c88b4f640671f05442d909e4e83e6097
 numpy==2.5.4 \
     --hash=sha256:067374eb538c34c745436365cf7b0112595c1d326f21ce4ff340f61230239fbb \
     --hash=sha256:0b4724a19de67bea8cfc4970798efa78bcbbe2ac2613cfac16721a42d44de2a5 \

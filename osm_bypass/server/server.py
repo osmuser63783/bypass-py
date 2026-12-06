@@ -178,7 +178,7 @@ def _release_gol():
 
 
 def find_gol_tool(explicit: str | None = None) -> str | None:
-    """GOL Tool: --gol-tool, `gol` on PATH, ~/.osm-bypass (`bypass get-gol-tool`), or a gol-*/ folder."""
+    """GOL Tool: --gol-tool, the one that comes with Bypass (geodesk-gol), `gol` on PATH, or a gol-*/ folder."""
     from osm_bypass.data.goltool import find
     return find(explicit)
 
@@ -536,11 +536,6 @@ class App(RegionsMixin, PlanMixin):
             return dict(out, ok=True, known=False, reason=f"Couldn't read the bundle: {ex}")
         except regions.RegionError as ex:
             return dict(out, ok=False, error=str(ex))
-        if not self.gol_tool:                   # fetched with the area, as add-region does (_load)
-            try:
-                out.update(tool=f"GOL Tool {goltool.VERSION}", tool_bytes=goltool.build_for_this_computer()[1])
-            except goltool.GolToolError as ex:
-                return dict(out, ok=False, error=str(ex))
         return dict(out, ok=True, known=True, tiles=p["tiles"], download_bytes=p["download_bytes"],
                     disk_bytes=p["disk_bytes"], reload=bool(p.get("replaces_release")),
                     areas=len(p["boxes"]))
@@ -567,7 +562,7 @@ class App(RegionsMixin, PlanMixin):
         into. bundle_areas.load does the work on a copy swapped in only when complete, so cancelling, a crash or a
         stopped server leave the library as it was, and queries keep running on it meanwhile; after a new release
         of the bundle every box the library holds is loaded again. Other libraries with an area near it are merged
-        into it (_merges) and deleted. Installs GOL Tool first if it's missing."""
+        into it (_merges) and deleted."""
         job = self.job
         try:
             target, named = self._load_target(bbox)
@@ -579,10 +574,7 @@ class App(RegionsMixin, PlanMixin):
         e = self.engine                             # one engine: a request may swap it meanwhile (follow_swap)
         before = len([t for t in e.w.tiles if t.size]) if e is not None and target == self.gol else 0
         try:
-            if not self.gol_tool:                   # the click was the yes, after the page showed its size
-                job["line"] = "Downloading GOL Tool from GitHub"
-                self.gol_tool = goltool.install(yes=True, say=lambda *_: None)
-                self._info = None
+            self.gol_tool = goltool.require(self.gol_tool)   # found and able to run, before the download
             merges = self._merges(target, bbox)
             if merges:
                 job["merges"] = [os.path.basename(m) for m in merges]

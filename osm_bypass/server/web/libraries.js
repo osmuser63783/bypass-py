@@ -364,13 +364,12 @@ async function refreshAreaChoice(bbox, seq) {
     return;
   }
   else size.textContent = `${est.tiles} tiles · ${fmtBytes(est.download_bytes)} download · about ${fmtBytes(est.disk_bytes)} on disk`;
-  if (est.tool_bytes) size.textContent += ` · plus GOL Tool from GitHub (${fmtBytes(est.tool_bytes)})`;
   const short = est.known && est.free_bytes < est.disk_bytes;
   note.textContent = (short ? "Not enough disk space. " : "") + `Into ${loadTarget(est)}` +
     (est.switches ? ", which then opens" : "") + "." +
     (mergeNote(est) ? " " + mergeNote(est) : "") +
     (est.reload ? ` Its ${est.areas} areas are reloaded from the new release too.` : "");
-  btn.textContent = est.known ? `Download this area (${fmtBytes(est.download_bytes + (est.tool_bytes || 0))})` : "Download this area";
+  btn.textContent = est.known ? `Download this area (${fmtBytes(est.download_bytes)})` : "Download this area";
   btn.disabled = short || (libState && libState.busy);
   btn.onclick = async () => {
     btn.disabled = true;
@@ -457,7 +456,6 @@ function confirmAdd(g, r) {
     '<p class="muted">Then Update gets the daily changes. If it\'s interrupted, continue it from Map data.</p>' +
     (r.guidance ? `<p class="muted">Bypass follows Geofabrik's <a href="${esc(r.guidance)}" target="_blank" ` +
     'rel="noopener">download responsibly</a> guidance.</p>' : "");
-  if (!r.gol_tool) h += `<div class="dl-msg">Also downloads GOL Tool from GitHub (${fmtBytes(r.gol_tool_size)}).</div>`;
   const short = free != null && need && free < need;
   if (short) h += `<div class="dl-msg err">Not enough disk space. Needs about ${fmtBytes(need)} free.</div>`;
   else if (free != null && lib && free - lib < LOW_SPACE) h += '<div class="dl-msg">This leaves less than 2 GB free.</div>';
