@@ -349,8 +349,11 @@ def _update_library(path, gol_tool, force, hourly, minutely, show_progress, in_p
                                                 gol_tool, url, show_progress, in_place, revision=target, step=step,
                                                 ui=ui))
             return "\n".join(done)
-        return _run_gol_update(path, name, info, meta, gol_tool, show_progress=show_progress, in_place=in_place,
-                               ui=ui)
+        # a GOL built from a PBF that names no diffs (OSM France's extracts, say) follows the stream its region
+        # index gave; GOL Tool then keeps that URL in the GOL
+        url = None if info.get("update_url") else meta.get("updates_url")
+        return _run_gol_update(path, name, info, meta, gol_tool, url, show_progress=show_progress,
+                               in_place=in_place, ui=ui)
 
 
 def replace_library(new: str, path: str) -> None:
