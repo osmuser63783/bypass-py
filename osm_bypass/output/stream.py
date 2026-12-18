@@ -19,10 +19,9 @@ JSON, XML and CSV stream; other formats (popup) are built whole.
 
 from __future__ import annotations
 
-import json
 import time
 
-import orjson
+import jiter
 
 from osm_bypass.output import render
 
@@ -102,7 +101,7 @@ class AnswerStream:
 
     def _head(self) -> bytes:
         if self.fmt == "json":
-            head = orjson.dumps(self.header)                       # {"version":…,"generator":…,"osm3s":{…}}
+            head = jiter.to_json(self.header)                      # {"version":…,"generator":…,"osm3s":{…}}
             return head[:-1] + b',"elements":['
         if self.fmt == "xml":
             return _lines(render.xml_head(self.header, self.settings.get("bbox")))
@@ -112,7 +111,7 @@ class AnswerStream:
         if self.fmt == "json":
             for e in elements:
                 e.pop("_geom", None)
-            body = b",".join(_json(e) for e in elements)
+            body = b",".join(jiter.to_json(e) for e in elements)
             return (b"," + body) if self.count else body
         if self.fmt == "xml":
             return _lines(render.xml_elements(elements))
@@ -122,9 +121,9 @@ class AnswerStream:
         if self.fmt == "json":
             out = b"]"
             if remark is not None:
-                out += b',"remark":' + _json(remark)
+                out += b',"remark":' + jiter.to_json(remark)
             if bypass is not None:
-                out += b',"bypass":' + _json(bypass)
+                out += b',"bypass":' + jiter.to_json(bypass)
             return out + b"}"
         if self.fmt == "xml":
             res = {"bypass": bypass or {}}
@@ -136,13 +135,6 @@ class AnswerStream:
 
 def _lines(lines: list[str]) -> bytes:
     return "".join(x + "\n" for x in lines).encode("utf-8")
-
-
-def _json(x) -> bytes:
-    try:
-        return orjson.dumps(x)
-    except TypeError:               # what orjson won't take (a huge int): as engine._rendered falls back
-        return json.dumps(x, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
 
 
 def _zero_count(e: dict) -> bool:

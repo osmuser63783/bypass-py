@@ -9,13 +9,12 @@ the block statements (`if`, `complete`, `foreach`, `for`), unions and `make`/`co
 
 from __future__ import annotations
 
-import json
 import math
 import threading
 import time
 import weakref
 
-import orjson
+import jiter
 from geodesk import Features
 
 from osm_bypass.engine import expr as ex
@@ -649,10 +648,7 @@ def _rendered(fmt: str, res: dict, settings: dict) -> tuple[str, str]:
     ctype, body = _render(fmt, res, settings)
     if body is None:
         res = strip_private_fields(res)
-        try:
-            body = orjson.dumps(res).decode()   # several times json.dumps on large answers
-        except TypeError:                       # anything orjson won't take (a non-string key, a huge int)
-            body = json.dumps(res, ensure_ascii=False)
+        body = jiter.to_json(res).decode()      # several times as fast as json.dumps on large answers
     return ctype, body
 
 

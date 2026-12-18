@@ -15,7 +15,7 @@ dependencies = [
     "geodesk>=2.3.2,<2.4",              # 2.3.2: the tag index in any clause order; a store and its lock released
     "shapely>=2.2.0,<3",
     "numpy>=2.5.4,<3",                  # used directly (spatial, around)
-    "orjson>=3.13.0,<4",                # JSON answers (engine._rendered)
+    "jiter>=0.21.0,<0.22",              # JSON answers (engine._rendered, output/stream.py)
     "regex>=2026.11.9",                 # query regexes, with a timeout (userregex); calendar versions
     "truststore>=0.10.5,<1",            # certificates checked by the system's trust store (agent.urlopen)
     # GOL Tool, which builds, loads and updates libraries: the `gol` program, on the systems GeoDesk builds it for
