@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "osm-bypass"
-version = "0.0.1"
+version = "0.0.2"
 description = "Overpass QL on a local GeoDesk GOL, with Overpass's answers (no metadata or history); HTTP API and web UI"
 readme = "README.md"
 license = "AGPL-3.0-or-later"

@@ -23,7 +23,7 @@ With pip, in a virtual environment (Python 3.12 or later):
 
 ```bash
 python3 -m venv ~/bypass-env && source ~/bypass-env/bin/activate
-pip install https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl
+pip install https://github.com/osmuser63783/bypass-py/releases/download/v0.0.2/osm_bypass-0.0.2-py3-none-any.whl
 ```
 
 `bypass` then works in terminals where that environment is active: in a new terminal, run
@@ -45,7 +45,7 @@ curl -LsSf https://astral.sh/uv/install.sh | sh
 Then:
 
 ```bash
-uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl"
+uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.2/osm_bypass-0.0.2-py3-none-any.whl"
 ```
 
 If `bypass` isn't found after installing with uv, run `uv tool update-shell` and open a new terminal. To use the
@@ -64,13 +64,24 @@ winget install astral-sh.uv
 Close PowerShell and open it again, then run:
 
 ```powershell
-uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.1/osm_bypass-0.0.1-py3-none-any.whl"
+uv tool install "osm-bypass @ https://github.com/osmuser63783/bypass-py/releases/download/v0.0.2/osm_bypass-0.0.2-py3-none-any.whl"
 ```
 
 If PowerShell says *The term 'uv' is not recognized as the name of a cmdlet, function, script file, or operable
 program*, it's still the window from before uv was installed: close it and open a new one. If it says the same
 about `bypass` after the install, uv's folder of tools isn't on your PATH yet: run `uv tool update-shell`, then
 open a new PowerShell.
+
+If Windows says *Smart App Control has blocked part of this app*, it has blocked `bypass.exe`, a small launcher uv
+makes on your computer, so Windows doesn't know it. Leave Smart App Control on and start Bypass through Python:
+
+```powershell
+cd "$(uv tool dir)\osm-bypass\Scripts"
+.\python.exe -m osm_bypass serve --open
+```
+
+For other commands, too, write `.\python.exe -m osm_bypass` instead of `bypass`, in that folder. The shortcut
+that `bypass shortcut` makes uses the same launcher, so it's blocked too.
 
 ## Quick start
 

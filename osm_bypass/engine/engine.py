@@ -37,7 +37,7 @@ from osm_bypass.output.stream import FORMATS, AnswerStream, Elements
 from osm_bypass.output import render
 from osm_bypass.engine.tagfilter import DEFAULT_INDEXED_KEYS
 
-__version__ = "0.0.1"
+__version__ = "0.0.2"
 
 DEFAULT_TIMEOUT = 180.0                 # seconds, as on overpass-api.de
 _TIMEOUT_CHECK_EVERY = 20_000           # _tick() calls between clock reads
